@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo admin</title>
+<style>
+:root{--bg:#0d0e10;--s1:#15171b;--s2:#1d2025;--line:#292d34;--tx:#ece8e1;--mu:#8c9199;--ac:#f4a24c;--mint:#7fd6b2;--rose:#e5766b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,"Segoe UI","Hind Siliguri",sans-serif}
+.hidden{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+.narrow{max-width:380px;padding-top:18vh}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.4px}
+h2{font-size:18px;margin:0 0 14px}
+p.sub{color:var(--mu);margin:0 0 22px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
+label{display:block;color:var(--mu);font-size:14px;margin:14px 0 6px}
+input[type=text],input[type=url],input[type=number],input[type=password],textarea{width:100%;background:var(--s2);border:1px solid transparent;border-radius:12px;color:var(--tx);padding:12px 14px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--ac)}
+textarea{min-height:90px;resize:vertical}
+button{background:var(--ac);color:#14110b;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;margin-top:18px;transition:transform .12s,opacity .2s}
+button:active{transform:scale(.97)}
+button.ghost{background:var(--s2);color:var(--tx);font-weight:500;margin:0}
+button:disabled{opacity:.5}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stat b{display:block;font-size:30px;letter-spacing:-1px}
+.stat span{color:var(--mu);font-size:13px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:110px;margin-top:6px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;color:var(--mu)}
+.bar i{display:block;width:100%;max-width:34px;background:var(--mint);border-radius:8px 8px 3px 3px;min-height:3px;transition:height .6s cubic-bezier(.2,.8,.2,1)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;background:var(--s2);border-radius:20px;transition:.25s}
+.sw span:after{content:"";position:absolute;width:20px;height:20px;left:4px;top:4px;background:var(--mu);border-radius:50%;transition:.25s}
+.sw input:checked+span{background:rgba(244,162,76,.3)}
+.sw input:checked+span:after{transform:translateX(20px);background:var(--ac)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);background:var(--s2);border:1px solid var(--line);padding:12px 18px;border-radius:14px;opacity:0;transition:.3s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.err{border-color:var(--rose);color:var(--rose)}
+small{color:var(--mu)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="login" class="wrap narrow hidden">
+  <h1>Tempo admin</h1>
+  <p class="sub">Enter the admin password.</p>
+  <div class="card">
+    <label for="pw" style="margin-top:0">Password</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <button id="loginBtn" style="width:100%">Sign in</button>
+  </div>
+</div>
+
+<div id="app" class="wrap hidden">
+  <div class="top">
+    <div><h1>Tempo admin</h1><small>Daily visit and push notifications</small></div>
+    <button class="ghost" id="logout">Sign out</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="sToday">0</b><span>Visits today</span></div>
+    <div class="stat"><b id="sTotal">0</b><span>All visits</span></div>
+    <div class="stat"><b id="sDev">0</b><span>Devices</span></div>
+  </div>
+  <div class="card"><h2>Last 7 days</h2><div class="bars" id="bars"></div></div>
+
+  <div class="card">
+    <h2>Daily website visit</h2>
+    <div class="row"><span>Show the visit screen in the app</span><label class="sw" style="margin:0"><input type="checkbox" id="enabled"><span></span></label></div>
+    <label for="siteUrl">Website address</label>
+    <input id="siteUrl" type="url" placeholder="https://yourwebsite.com">
+    <label for="seconds">Seconds before the X appears</label>
+    <input id="seconds" type="number" min="1" max="300">
+    <button id="saveVisit">Save visit settings</button>
+  </div>
+
+  <div class="card">
+    <h2>OneSignal keys</h2>
+    <label for="osId" style="margin-top:0">App ID</label>
+    <input id="osId" type="text" autocomplete="off">
+    <label for="osKey">REST API key <small id="keyState"></small></label>
+    <input id="osKey" type="password" autocomplete="new-password" placeholder="Leave empty to keep the saved key">
+    <button id="saveKeys">Save keys</button>
+  </div>
+
+  <div class="card">
+    <h2>Send a push notification</h2>
+    <label for="pTitle" style="margin-top:0">Title</label>
+    <input id="pTitle" type="text" maxlength="60">
+    <label for="pMsg">Message</label>
+    <textarea id="pMsg" maxlength="300"></textarea>
+    <button id="send">Send to all devices</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let tt;
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : '');
+  clearTimeout(tt); tt = setTimeout(() => t.className = '', 2600);
+}
+async function api(path, method, body) {
+  const r = await fetch(path, { method: method || 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/admin/login') { show(false); throw new Error('Signed out'); }
+  if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+function show(loggedIn) { $('login').classList.toggle('hidden', loggedIn); $('app').classList.toggle('hidden', !loggedIn); }
+async function run(btn, fn, okMsg) {
+  btn.disabled = true;
+  try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
+async function loadAll() {
+  const [s, st] = await Promise.all([api('/admin/api/settings'), api('/admin/api/stats')]);
+  $('enabled').checked = s.enabled; $('siteUrl').value = s.siteUrl; $('seconds').value = s.seconds;
+  $('osId').value = s.oneSignalAppId; $('keyState').textContent = s.apiKeySet ? '(saved)' : '(not set)';
+  $('sToday').textContent = st.today; $('sTotal').textContent = st.total; $('sDev').textContent = st.devices;
+  const max = Math.max(1, ...st.days.map((d) => d.n));
+  $('bars').innerHTML = st.days.length ? st.days.map((d) =>
+    `<div class="bar"><span>${d.n}</span><i style="height:${Math.max(3, d.n / max * 80)}px"></i><span>${d.day.slice(5)}</span></div>`).join('')
+    : '<small>No visits yet.</small>';
+}
+$('loginBtn').onclick = () => run($('loginBtn'), async () => {
+  await api('/admin/login', 'POST', { password: $('pw').value });
+  $('pw').value = ''; show(true); await loadAll();
+});
+$('pw').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
+$('logout').onclick = async () => { await api('/admin/logout', 'POST').catch(() => {}); show(false); };
+$('saveVisit').onclick = () => run($('saveVisit'), () => api('/admin/api/settings', 'PUT',
+  { enabled: $('enabled').checked, siteUrl: $('siteUrl').value, seconds: $('seconds').value }), 'Saved');
+$('saveKeys').onclick = () => run($('saveKeys'), async () => {
+  await api('/admin/api/settings', 'PUT', { oneSignalAppId: $('osId').value, oneSignalApiKey: $('osKey').value });
+  $('osKey').value = ''; await loadAll();
+}, 'Keys saved');
+$('send').onclick = () => run($('send'), async () => {
+  await api('/admin/api/push', 'POST', { title: $('pTitle').value, message: $('pMsg').value });
+  $('pMsg').value = '';
+}, 'Notification sent');
+(async () => { try { await api('/admin/api/me'); show(true); await loadAll(); } catch { show(false); } })();
+</script>
+</body>
+</html>
