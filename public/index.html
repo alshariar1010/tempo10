@@ -25,6 +25,7 @@ button.ghost{background:var(--s2);color:var(--tx);font-weight:500;margin:0}
 button:disabled{opacity:.5}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+@media (max-width:480px){.stat b{font-size:24px}}
 .stat{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stat b{display:block;font-size:30px;letter-spacing:-1px}
 .stat span{color:var(--mu);font-size:13px}
@@ -65,7 +66,7 @@ small{color:var(--mu)}
   <div class="stats">
     <div class="stat"><b id="sToday">0</b><span>Visits today</span></div>
     <div class="stat"><b id="sTotal">0</b><span>All visits</span></div>
-    <div class="stat"><b id="sDev">0</b><span>Devices</span></div>
+    <div class="stat"><b id="sDev">0</b><span>Push devices</span></div>
   </div>
   <div class="card"><h2>Last 7 days</h2><div class="bars" id="bars"></div></div>
 
@@ -80,12 +81,14 @@ small{color:var(--mu)}
   </div>
 
   <div class="card">
-    <h2>OneSignal keys</h2>
-    <label for="osId" style="margin-top:0">App ID</label>
-    <input id="osId" type="text" autocomplete="off">
-    <label for="osKey">REST API key <small id="keyState"></small></label>
-    <input id="osKey" type="password" autocomplete="new-password" placeholder="Leave empty to keep the saved key">
-    <button id="saveKeys">Save keys</button>
+    <h2>Push setup (Firebase) <small id="fcmState"></small></h2>
+    <p class="sub" style="margin-bottom:0">Paste the whole service account key file (.json) from Firebase: Project settings, Service accounts, Generate new private key. It is checked and stored on your server. You only do this once.</p>
+    <label for="fcmKey">Service account JSON</label>
+    <textarea id="fcmKey" spellcheck="false" placeholder='{ "type": "service_account", ... }'></textarea>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="saveFcm">Save and test key</button>
+      <button id="clearFcm" class="ghost" style="margin-top:18px">Remove key</button>
+    </div>
   </div>
 
   <div class="card">
@@ -122,8 +125,8 @@ async function run(btn, fn, okMsg) {
 async function loadAll() {
   const [s, st] = await Promise.all([api('/admin/api/settings'), api('/admin/api/stats')]);
   $('enabled').checked = s.enabled; $('siteUrl').value = s.siteUrl; $('seconds').value = s.seconds;
-  $('osId').value = s.oneSignalAppId; $('keyState').textContent = s.apiKeySet ? '(saved)' : '(not set)';
-  $('sToday').textContent = st.today; $('sTotal').textContent = st.total; $('sDev').textContent = st.devices;
+  $('fcmState').textContent = s.fcmSet ? '(connected: ' + s.fcmProject + ')' : '(not connected)';
+  $('sToday').textContent = st.today; $('sTotal').textContent = st.total; $('sDev').textContent = st.registered;
   const max = Math.max(1, ...st.days.map((d) => d.n));
   $('bars').innerHTML = st.days.length ? st.days.map((d) =>
     `<div class="bar"><span>${d.n}</span><i style="height:${Math.max(3, d.n / max * 80)}px"></i><span>${d.day.slice(5)}</span></div>`).join('')
@@ -137,14 +140,20 @@ $('pw').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
 $('logout').onclick = async () => { await api('/admin/logout', 'POST').catch(() => {}); show(false); };
 $('saveVisit').onclick = () => run($('saveVisit'), () => api('/admin/api/settings', 'PUT',
   { enabled: $('enabled').checked, siteUrl: $('siteUrl').value, seconds: $('seconds').value }), 'Saved');
-$('saveKeys').onclick = () => run($('saveKeys'), async () => {
-  await api('/admin/api/settings', 'PUT', { oneSignalAppId: $('osId').value, oneSignalApiKey: $('osKey').value });
-  $('osKey').value = ''; await loadAll();
-}, 'Keys saved');
+$('saveFcm').onclick = () => run($('saveFcm'), async () => {
+  if (!$('fcmKey').value.trim()) throw new Error('Paste the JSON first');
+  await api('/admin/api/settings', 'PUT', { fcmServiceAccount: $('fcmKey').value });
+  $('fcmKey').value = ''; await loadAll();
+}, 'Firebase key saved and working');
+$('clearFcm').onclick = () => run($('clearFcm'), async () => {
+  await api('/admin/api/settings', 'PUT', { clearFcm: true }); await loadAll();
+}, 'Key removed');
 $('send').onclick = () => run($('send'), async () => {
-  await api('/admin/api/push', 'POST', { title: $('pTitle').value, message: $('pMsg').value });
+  const r = await api('/admin/api/push', 'POST', { title: $('pTitle').value, message: $('pMsg').value });
   $('pMsg').value = '';
-}, 'Notification sent');
+  toast('Sent to ' + r.sent + (r.failed ? ', failed ' + r.failed + (r.error ? ' (' + r.error + ')' : '') : '') + ' device(s)', r.sent === 0);
+  loadAll();
+});
 (async () => { try { await api('/admin/api/me'); show(true); await loadAll(); } catch { show(false); } })();
 </script>
 </body>
